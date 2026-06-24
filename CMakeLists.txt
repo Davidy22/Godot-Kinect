@@ -8,6 +8,10 @@ endif()
 set(LIBNAME "EXTENSION-NAME") # "The name of the library"
 set(GODOT_PROJECT_DIR "project" CACHE STRING "The directory of a Godot project folder")
 
+# Kinect Body Tracking SDK paths (adjust these to match your installation)
+set(KINEKT_AZURE_SDK_ROOT "" CACHE PATH "Path to Azure Kinect SDK installation")
+set(KINEKT_BODY_TRACKING_SDK_ROOT "" CACHE PATH "Path to Azure Kinect Body Tracking SDK installation")
+
 # Make sure all the dependencies are satisfied
 find_package(Python3 3.4 REQUIRED)
 find_program(GIT git REQUIRED)
@@ -57,7 +61,39 @@ target_sources(${LIBNAME}
     src/register_types.h
     src/example_class.cpp
     src/example_class.h
+    src/kinect_body_tracker.cpp
+    src/kinect_body_tracker.h
 )
+
+# Find Azure Kinect SDK and Body Tracking SDK
+if(KINEKT_AZURE_SDK_ROOT AND EXISTS "${KINEKT_AZURE_SDK_ROOT}")
+    find_path(K4A_INCLUDE_DIR k4a/k4a.h PATHS "${KINEKT_AZURE_SDK_ROOT}/include")
+    find_library(K4A_LIBRARY NAMES k4a PATHS "${KINEKT_AZURE_SDK_ROOT}/lib")
+    find_library(K4A_RUNTIME_LIBRARY NAMES k4a_runtime PATHS "${KINEKT_AZURE_SDK_ROOT}/lib")
+endif()
+
+if(KINEKT_BODY_TRACKING_SDK_ROOT AND EXISTS "${KINEKT_BODY_TRACKING_SDK_ROOT}")
+    find_path(K4ABT_INCLUDE_DIR k4abt.h PATHS "${KINEKT_BODY_TRACKING_SDK_ROOT}/include")
+    find_library(K4ABT_LIBRARY NAMES k4abt PATHS "${KINEKT_BODY_TRACKING_SDK_ROOT}/lib")
+endif()
+
+# Include directories for Kinect SDKs
+if(K4A_INCLUDE_DIR AND K4ABT_INCLUDE_DIR)
+    target_include_directories(${LIBNAME} PRIVATE 
+        ${K4A_INCLUDE_DIR}
+        ${K4ABT_INCLUDE_DIR}
+    )
+    
+    # Link against Kinect libraries
+    target_link_libraries(${LIBNAME} PRIVATE 
+        ${K4A_LIBRARY}
+        ${K4ABT_LIBRARY}
+    )
+    
+    if(K4A_RUNTIME_LIBRARY)
+        target_link_libraries(${LIBNAME} PRIVATE ${K4A_RUNTIME_LIBRARY})
+    endif()
+endif()
 
 # Fetch a list of the xml files to use for documentation and add to our target
 file(GLOB_RECURSE DOC_XML LIST_DIRECTORIES NO CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/doc_classes/*.xml")
