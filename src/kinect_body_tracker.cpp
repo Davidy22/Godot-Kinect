@@ -55,8 +55,8 @@ void KinectBodyTracker::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_body_count"), &KinectBodyTracker::get_body_count);
     ClassDB::bind_method(D_METHOD("get_body_data", "body_index"), &KinectBodyTracker::get_body_data);
     ClassDB::bind_method(D_METHOD("get_joint_data", "body_index", "joint_id"), &KinectBodyTracker::get_joint_data);
-    ClassDB::bind_static_method("get_joint_name", D_METHOD("get_joint_name", "joint_id"), &KinectBodyTracker::get_joint_name);
-    ClassDB::bind_static_method("get_joint_count", D_METHOD("get_joint_count"), &KinectBodyTracker::get_joint_count);
+    ClassDB::bind_static_method("KinectBodyTracker", D_METHOD("get_joint_name", "joint_id"), &KinectBodyTracker::get_joint_name);
+    ClassDB::bind_static_method("KinectBodyTracker", D_METHOD("get_joint_count"), &KinectBodyTracker::get_joint_count);
 }
 
 KinectBodyTracker::KinectBodyTracker() {

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.17)
 if(CMAKE_C_COMPILER)
 endif()
 
-set(LIBNAME "EXTENSION-NAME") # "The name of the library"
+set(LIBNAME "godot-orbbec") # "The name of the library"
 set(GODOT_PROJECT_DIR "project" CACHE STRING "The directory of a Godot project folder")
 
 # Kinect Body Tracking SDK paths (adjust these to match your installation)
@@ -59,8 +59,6 @@ target_sources(${LIBNAME}
     PRIVATE
     src/register_types.cpp
     src/register_types.h
-    src/example_class.cpp
-    src/example_class.h
     src/kinect_body_tracker.cpp
     src/kinect_body_tracker.h
 )
@@ -69,6 +67,7 @@ target_sources(${LIBNAME}
 if(KINEKT_AZURE_SDK_ROOT AND EXISTS "${KINEKT_AZURE_SDK_ROOT}")
     find_path(K4A_INCLUDE_DIR k4a/k4a.h PATHS "${KINEKT_AZURE_SDK_ROOT}/include")
     find_library(K4A_LIBRARY NAMES k4a PATHS "${KINEKT_AZURE_SDK_ROOT}/lib")
+    find_library(K4ARECORD_LIBRARY NAMES k4arecord PATHS "${KINEKT_AZURE_SDK_ROOT}/lib")
     find_library(K4A_RUNTIME_LIBRARY NAMES k4a_runtime PATHS "${KINEKT_AZURE_SDK_ROOT}/lib")
 endif()
 
@@ -87,6 +86,7 @@ if(K4A_INCLUDE_DIR AND K4ABT_INCLUDE_DIR)
     # Link against Kinect libraries
     target_link_libraries(${LIBNAME} PRIVATE 
         ${K4A_LIBRARY}
+        ${K4ARECORD_LIBRARY}
         ${K4ABT_LIBRARY}
     )
     
@@ -112,6 +112,9 @@ set_property(TARGET ${LIBNAME} PROPERTY CXX_STANDARD 17)
 
 set_target_properties(${LIBNAME}
     PROPERTIES
+    BUILD_RPATH_USE_ORIGIN TRUE
+    INSTALL_RPATH "$ORIGIN"
+    BUILD_WITH_INSTALL_RPATH TRUE
     # The generator expression here prevents msvc from adding a Debug or Release subdir.
     RUNTIME_OUTPUT_DIRECTORY "$<1:${PROJECT_SOURCE_DIR}/bin/${GODOTCPP_PLATFORM}>"
 
