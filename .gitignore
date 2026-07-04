@@ -1,68 +1,33 @@
-# Compiled and build artifacts
-*.o
-*.obj
-*.exe
-*.dll
-*.so
-*.a
-*.out
+```
+# Build artifacts
+*.import
+*.import*
+*.tres
+*.tscn
+*.gd
+*.pck
+*.scn
+*.res
+*.material
+*.mesh
+*.glb
+*.gltf
 
-# Dependencies
-venv/
-.venv/
-__pycache__/
-.mypy_cache/
-.pytest_cache/
-node_modules/
-dist/
-build/
-target/
-.gradle/
+# Godot specific
+.godot/
+*.godot
+export_presets.cfg
 
-# Logs and temp files
+# Logs
 *.log
+logs/
+
+# Temporary files
 *.tmp
-*.swp
-*.swo
+*.temp
+*.bak
 
-# Environment
-.env
-.env.local
-*.env.*
-
-# Editors
-.vscode/
-.idea/
-
-# System files
+# OS generated files
 .DS_Store
 Thumbs.db
-
-# Coverage
-coverage/
-htmlcov/
-.coverage
-
-# Compressed files
-*.zip
-*.gz
-*.tar
-*.tgz
-*.bz2
-*.xz
-*.7z
-*.rar
-*.zst
-*.lz4
-*.lzh
-*.cab
-*.arj
-*.rpm
-*.deb
-*.Z
-*.lz
-*.lzo
-*.tar.gz
-*.tar.bz2
-*.tar.xz
-*.tar.zst
+```
