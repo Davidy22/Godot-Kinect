@@ -7,6 +7,7 @@
 
 #include "example_class.h"
 #include "kinect_body_tracker.h"
+#include "kinect_color_camera.h"
 
 using namespace godot;
 
@@ -17,6 +18,7 @@ void initialize_gdextension_types(ModuleInitializationLevel p_level)
 	}
 	GDREGISTER_CLASS(ExampleClass);
 	GDREGISTER_CLASS(KinectBodyTracker);
+	GDREGISTER_CLASS(KinectColorCamera);
 }
 
 void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
