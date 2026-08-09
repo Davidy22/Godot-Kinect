@@ -4,8 +4,10 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/quaternion.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 
 #include <iostream>
+#include <cstring>
 
 using namespace godot;
 
@@ -57,6 +59,13 @@ void KinectBodyTracker::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_joint_data", "body_index", "joint_id"), &KinectBodyTracker::get_joint_data);
     ClassDB::bind_static_method("KinectBodyTracker", D_METHOD("get_joint_name", "joint_id"), &KinectBodyTracker::get_joint_name);
     ClassDB::bind_static_method("KinectBodyTracker", D_METHOD("get_joint_count"), &KinectBodyTracker::get_joint_count);
+    
+    // Color video stream methods
+    ClassDB::bind_method(D_METHOD("enable_color_stream", "color_resolution"), 
+                         &KinectBodyTracker::enable_color_stream, DEFVAL(2));
+    ClassDB::bind_method(D_METHOD("get_color_image"), &KinectBodyTracker::get_color_image);
+    ClassDB::bind_method(D_METHOD("get_color_width"), &KinectBodyTracker::get_color_width);
+    ClassDB::bind_method(D_METHOD("get_color_height"), &KinectBodyTracker::get_color_height);
 }
 
 KinectBodyTracker::KinectBodyTracker() {
@@ -152,7 +161,7 @@ bool KinectBodyTracker::initialize_device(int device_id, int depth_mode, int pro
     // Start camera
     k4a_device_configuration_t device_config = K4A_DEVICE_CONFIG_INIT_DISABLE_ALL;
     device_config.depth_mode = k4a_depth_mode;
-    device_config.color_resolution = K4A_COLOR_RESOLUTION_OFF;
+    device_config.color_resolution = m_color_enabled ? m_color_resolution : K4A_COLOR_RESOLUTION_OFF;
 
     result = k4a_device_start_cameras(m_device, &device_config);
     if (result != K4A_RESULT_SUCCEEDED) {
@@ -163,7 +172,7 @@ bool KinectBodyTracker::initialize_device(int device_id, int depth_mode, int pro
     }
 
     // Get calibration
-    result = k4a_device_get_calibration(m_device, k4a_depth_mode, K4A_COLOR_RESOLUTION_OFF, &m_sensor_calibration);
+    result = k4a_device_get_calibration(m_device, k4a_depth_mode, m_color_enabled ? m_color_resolution : K4A_COLOR_RESOLUTION_OFF, &m_sensor_calibration);
     if (result != K4A_RESULT_SUCCEEDED) {
         std::cerr << "Failed to get calibration!" << std::endl;
         k4a_device_stop_cameras(m_device);
@@ -242,8 +251,12 @@ void KinectBodyTracker::shutdown() {
         m_playback = nullptr;
     }
 
+    _release_last_capture();
+    
     m_is_device = false;
     m_initialized = false;
+    m_color_enabled = false;
+    m_color_resolution = K4A_COLOR_RESOLUTION_OFF;
 
     std::cout << "Kinect Body Tracker shut down" << std::endl;
 }
@@ -251,6 +264,7 @@ void KinectBodyTracker::shutdown() {
 void KinectBodyTracker::_clear_current_frame() {
     m_current_bodies.clear();
     m_has_new_frame = false;
+    _release_last_capture();
 }
 
 bool KinectBodyTracker::update() {
@@ -284,6 +298,10 @@ bool KinectBodyTracker::update() {
     }
 
     if (got_capture && sensor_capture != nullptr) {
+        // Store the capture for color image access
+        m_last_capture = sensor_capture;
+        k4a_capture_add_ref(sensor_capture);
+        
         // Enqueue capture to tracker
         k4a_wait_result_t queue_result = k4abt_tracker_enqueue_capture(m_tracker, sensor_capture, K4A_WAIT_INFINITE);
         k4a_capture_release(sensor_capture);
@@ -395,3 +413,98 @@ String KinectBodyTracker::get_joint_name(int joint_id) {
 int KinectBodyTracker::get_joint_count() {
     return K4ABT_JOINT_COUNT;
 }
+
+bool KinectBodyTracker::enable_color_stream(int color_resolution) {
+    // Map color resolution: 0=OFF, 1=720P, 2=1080P, 3=1440P, 4=1536P, 5=2160P, 6=3072P
+    switch (color_resolution) {
+        case 0:
+            m_color_resolution = K4A_COLOR_RESOLUTION_OFF;
+            break;
+        case 1:
+            m_color_resolution = K4A_COLOR_RESOLUTION_720P;
+            break;
+        case 2:
+            m_color_resolution = K4A_COLOR_RESOLUTION_1080P;
+            break;
+        case 3:
+            m_color_resolution = K4A_COLOR_RESOLUTION_1440P;
+            break;
+        case 4:
+            m_color_resolution = K4A_COLOR_RESOLUTION_1536P;
+            break;
+        case 5:
+            m_color_resolution = K4A_COLOR_RESOLUTION_2160P;
+            break;
+        case 6:
+            m_color_resolution = K4A_COLOR_RESOLUTION_3072P;
+            break;
+        default:
+            m_color_resolution = K4A_COLOR_RESOLUTION_1080P;
+            break;
+    }
+    
+    m_color_enabled = (m_color_resolution != K4A_COLOR_RESOLUTION_OFF);
+    std::cout << "Color stream " << (m_color_enabled ? "enabled" : "disabled") 
+              << " with resolution " << color_resolution << std::endl;
+    return true;
+}
+
+PackedByteArray KinectBodyTracker::get_color_image() const {
+    PackedByteArray image_data;
+    
+    if (!m_initialized || !m_color_enabled || m_last_capture == nullptr) {
+        return image_data;
+    }
+    
+    k4a_image_t color_image = k4a_capture_get_color_image(m_last_capture);
+    if (color_image == nullptr) {
+        return image_data;
+    }
+    
+    uint8_t* buffer = k4a_image_get_buffer(color_image);
+    size_t buffer_size = k4a_image_get_size(color_image);
+    
+    image_data.resize(buffer_size);
+    memcpy(image_data.ptrw(), buffer, buffer_size);
+    
+    k4a_image_release(color_image);
+    return image_data;
+}
+
+int KinectBodyTracker::get_color_width() const {
+    if (!m_initialized || !m_color_enabled || m_last_capture == nullptr) {
+        return 0;
+    }
+    
+    k4a_image_t color_image = k4a_capture_get_color_image(m_last_capture);
+    if (color_image == nullptr) {
+        return 0;
+    }
+    
+    int width = k4a_image_get_width_pixels(color_image);
+    k4a_image_release(color_image);
+    return width;
+}
+
+int KinectBodyTracker::get_color_height() const {
+    if (!m_initialized || !m_color_enabled || m_last_capture == nullptr) {
+        return 0;
+    }
+    
+    k4a_image_t color_image = k4a_capture_get_color_image(m_last_capture);
+    if (color_image == nullptr) {
+        return 0;
+    }
+    
+    int height = k4a_image_get_height_pixels(color_image);
+    k4a_image_release(color_image);
+    return height;
+}
+
+void KinectBodyTracker::_release_last_capture() {
+    if (m_last_capture != nullptr) {
+        k4a_capture_release(m_last_capture);
+        m_last_capture = nullptr;
+    }
+}
+
